@@ -221,3 +221,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local env files
+.env.*
+!.env.example
+
+# Node (web UI)
+node_modules/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
