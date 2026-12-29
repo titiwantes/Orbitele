@@ -6,10 +6,12 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Identity,
+    Index,
     MetaData,
     Text,
     UniqueConstraint,
     func,
+    text,
     true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -34,6 +36,9 @@ class Base(DeclarativeBase):
 
 class Url(Base):
     __tablename__ = "urls"
+    __table_args__ = (
+        Index("urls_pending_idx", "id", postgresql_where=text("status = 'pending'")),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     url: Mapped[str] = mapped_column(unique=True)
@@ -49,6 +54,9 @@ class Url(Base):
 
 class Page(Base):
     __tablename__ = "pages"
+    __table_args__ = (
+        Index("pages_pending_idx", "id", postgresql_where=text("status = 'pending'")),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     url_id: Mapped[int] = mapped_column(ForeignKey("urls.id"), index=True)
@@ -66,7 +74,16 @@ class Page(Base):
 
 class Filter(Base):
     __tablename__ = "filters"
-    __table_args__ = (UniqueConstraint("name", "version"),)
+    __table_args__ = (
+        UniqueConstraint("name", "version"),
+        # Only one active version per filter.
+        Index(
+            "filters_active_name_key",
+            "name",
+            unique=True,
+            postgresql_where=text("active"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     name: Mapped[str]
