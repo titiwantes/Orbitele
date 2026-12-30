@@ -10,9 +10,9 @@ from sqlalchemy import (
     MetaData,
     Text,
     UniqueConstraint,
+    false,
     func,
     text,
-    true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -34,14 +34,32 @@ class Base(DeclarativeBase):
     }
 
 
+class Crawl(Base):
+    __tablename__ = "crawls"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    name: Mapped[str]
+    start_url: Mapped[str]
+    rules: Mapped[dict[str, Any]]
+    max_depth: Mapped[int]
+    max_pages: Mapped[int | None]
+    status: Mapped[str] = mapped_column(server_default="draft")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    urls: Mapped[list["Url"]] = relationship(back_populates="crawl")
+    filters: Mapped[list["Filter"]] = relationship(back_populates="crawl")
+
+
 class Url(Base):
     __tablename__ = "urls"
     __table_args__ = (
+        UniqueConstraint("crawl_id", "url"),
         Index("urls_pending_idx", "id", postgresql_where=text("status = 'pending'")),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
-    url: Mapped[str] = mapped_column(unique=True)
+    crawl_id: Mapped[int] = mapped_column(ForeignKey("crawls.id"))
+    url: Mapped[str]
     domain: Mapped[str]
     depth: Mapped[int] = mapped_column(server_default="0")
     status: Mapped[str] = mapped_column(server_default="pending")
@@ -49,6 +67,7 @@ class Url(Base):
     locked_at: Mapped[datetime | None]
     last_visit: Mapped[datetime | None]
 
+    crawl: Mapped["Crawl"] = relationship(back_populates="urls")
     pages: Mapped[list["Page"]] = relationship(back_populates="url")
 
 
@@ -75,10 +94,11 @@ class Page(Base):
 class Filter(Base):
     __tablename__ = "filters"
     __table_args__ = (
-        UniqueConstraint("name", "version"),
+        UniqueConstraint("crawl_id", "name", "version"),
         # Only one active version per filter.
         Index(
-            "filters_active_name_key",
+            "filters_active_crawl_id_name_key",
+            "crawl_id",
             "name",
             unique=True,
             postgresql_where=text("active"),
@@ -86,11 +106,13 @@ class Filter(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    crawl_id: Mapped[int] = mapped_column(ForeignKey("crawls.id"))
     name: Mapped[str]
     version: Mapped[int] = mapped_column(server_default="1")
-    active: Mapped[bool] = mapped_column(server_default=true())
+    active: Mapped[bool] = mapped_column(server_default=false())
     config: Mapped[dict[str, Any]]
 
+    crawl: Mapped["Crawl"] = relationship(back_populates="filters")
     results: Mapped[list["Result"]] = relationship(back_populates="filter")
 
 

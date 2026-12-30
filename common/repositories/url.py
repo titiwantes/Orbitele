@@ -1,7 +1,7 @@
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from common.models import Url
+from common.models import Crawl, Url
 
 
 class UrlRepository:
@@ -11,10 +11,11 @@ class UrlRepository:
     def claim_batch(self, size: int) -> list[Url]:
         ids = self.session.scalars(
             select(Url.id)
-            .where(Url.status == "pending")
+            .join(Url.crawl)
+            .where(Url.status == "pending", Crawl.status == "running")
             .order_by(Url.id)
             .limit(size)
-            .with_for_update(skip_locked=True)
+            .with_for_update(of=Url, skip_locked=True)
         ).all()
         if not ids:
             return []
