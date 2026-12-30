@@ -233,3 +233,5 @@ node_modules/
 .vscode/
 .idea/
 .DS_Store
+# Downloaded pages
+/data/
