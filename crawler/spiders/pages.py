@@ -7,7 +7,7 @@ from scrapy.linkextractors import LinkExtractor
 
 from common.db import Session
 from common.models import Crawl, Url
-from common.repositories import PageRepository, UrlRepository
+from common.repositories import CrawlRepository, PageRepository, UrlRepository
 from common.storage import save_html
 
 
@@ -38,6 +38,7 @@ class PagesSpider(Spider):
 
     def claim_batch(self, size: int) -> list[Url]:
         with Session.begin() as session:
+            CrawlRepository(session).finish_completed()
             return UrlRepository(session).claim_batch(size)
 
     async def parse(self, response, url_id: int):
