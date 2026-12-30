@@ -31,3 +31,10 @@ class UrlRepository:
             execution_options={"synchronize_session": False},
         )
         return sorted(urls, key=lambda url: url.id)
+
+    def finish(self, url_id: int, status: str) -> None:
+        self.session.execute(
+            update(Url)
+            .where(Url.id == url_id)
+            .values(status=status, locked_at=None, last_visit=func.now())
+        )
